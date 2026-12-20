@@ -14,6 +14,7 @@
 #include "fxls89xxxx.h"
 #include "gpio.h"
 #include "gps.h"
+#include "led.h"
 #include "lptim.h"
 #include "mcu_mapping.h"
 #include "rfe.h"

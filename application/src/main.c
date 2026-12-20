@@ -41,7 +41,6 @@
 #include "sigfox_rc.h"
 #include "wifi.h"
 // Applicative.
-#include "at.h"
 #include "error_base.h"
 #include "tkfx_flags.h"
 #include "version.h"

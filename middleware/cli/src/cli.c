@@ -17,7 +17,7 @@
 #include "pwr.h"
 #include "rcc.h"
 // Utils.
-#include "at.h"
+#include "at_slave.h"
 #include "error.h"
 #include "maths.h"
 #include "parser.h"
@@ -61,40 +61,40 @@
 
 /*******************************************************************/
 typedef struct {
-    volatile uint8_t at_process_flag;
+    volatile uint8_t at_slave_process_flag;
     PARSER_context_t* at_parser_ptr;
 } CLI_context_t;
 
 /*** CLI local functions declaration ***/
 
-static AT_status_t _CLI_z_callback(void);
-static AT_status_t _CLI_rcc_callback(void);
-static AT_status_t _CLI_get_ep_id_callback(void);
-static AT_status_t _CLI_set_ep_id_callback(void);
-static AT_status_t _CLI_get_ep_key_callback(void);
-static AT_status_t _CLI_set_ep_key_callback(void);
-static AT_status_t _CLI_adc_callback(void);
-static AT_status_t _CLI_ths_callback(void);
-static AT_status_t _CLI_acc_callback(void);
-static AT_status_t _CLI_gps_callback(void);
+static AT_SLAVE_status_t _CLI_z_callback(void);
+static AT_SLAVE_status_t _CLI_rcc_callback(void);
+static AT_SLAVE_status_t _CLI_get_ep_id_callback(void);
+static AT_SLAVE_status_t _CLI_set_ep_id_callback(void);
+static AT_SLAVE_status_t _CLI_get_ep_key_callback(void);
+static AT_SLAVE_status_t _CLI_set_ep_key_callback(void);
+static AT_SLAVE_status_t _CLI_adc_callback(void);
+static AT_SLAVE_status_t _CLI_ths_callback(void);
+static AT_SLAVE_status_t _CLI_acc_callback(void);
+static AT_SLAVE_status_t _CLI_gps_callback(void);
 #ifdef SIGFOX_EP_CONTROL_KEEP_ALIVE_MESSAGE
-static AT_status_t _CLI_so_callback(void);
+static AT_SLAVE_status_t _CLI_so_callback(void);
 #endif
-static AT_status_t _CLI_sb_callback(void);
-static AT_status_t _CLI_sf_callback(void);
-static AT_status_t _CLI_tm_callback(void);
-static AT_status_t _CLI_cw_callback(void);
+static AT_SLAVE_status_t _CLI_sb_callback(void);
+static AT_SLAVE_status_t _CLI_sf_callback(void);
+static AT_SLAVE_status_t _CLI_tm_callback(void);
+static AT_SLAVE_status_t _CLI_cw_callback(void);
 #ifdef SIGFOX_EP_BIDIRECTIONAL
-static AT_status_t _CLI_rssi_callback(void);
+static AT_SLAVE_status_t _CLI_rssi_callback(void);
 #endif
 #ifdef HW2_0
-static AT_status_t _CLI_lr11xx_callback(void);
-static AT_status_t _CLI_wifi_callback(void);
+static AT_SLAVE_status_t _CLI_lr11xx_callback(void);
+static AT_SLAVE_status_t _CLI_wifi_callback(void);
 #endif
 
 /*** CLI local global variables ***/
 
-static const AT_command_t CLI_COMMANDS_LIST[] = {
+static const AT_SLAVE_command_t CLI_COMMANDS_LIST[] = {
     {
         .syntax = "Z",
         .parameters = NULL,
@@ -212,7 +212,7 @@ static const AT_command_t CLI_COMMANDS_LIST[] = {
 };
 
 static CLI_context_t cli_ctx = {
-    .at_process_flag = 0,
+    .at_slave_process_flag = 0,
     .at_parser_ptr = NULL
 };
 
@@ -225,30 +225,30 @@ static CLI_context_t cli_ctx = {
         /* Stack error */ \
         ERROR_stack_add((ERROR_code_t) (driver_error_base + driver_status)); \
         /* Exit with execution error */ \
-        status = AT_ERROR_COMMAND_EXECUTION; \
+        status = AT_SLAVE_ERROR_COMMAND_EXECUTION; \
         goto errors; \
     } \
 }
 
 /*******************************************************************/
-static void _CLI_at_process_callback(void) {
+static void _CLI_at_slave_process_callback(void) {
     // Set local flag.
-    cli_ctx.at_process_flag = 1;
+    cli_ctx.at_slave_process_flag = 1;
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_z_callback(void) {
+static AT_SLAVE_status_t _CLI_z_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     // Execute command.
     PWR_software_reset();
     return status;
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_rcc_callback(void) {
+static AT_SLAVE_status_t _CLI_rcc_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     RCC_status_t rcc_status = RCC_SUCCESS;
     char_t* rcc_clock_name[RCC_CLOCK_LAST - 1] = { "SYS", "HSI", "MSI", "HSE", "PLL", "LSI", "LSE" };
     uint8_t rcc_clock_index = 0;
@@ -269,43 +269,43 @@ static AT_status_t _CLI_rcc_callback(void) {
         rcc_status = RCC_get_frequency_hz(rcc_clock_index, &clock_frequency);
         _CLI_check_driver_status(rcc_status, RCC_SUCCESS, ERROR_BASE_RCC);
         // Print data.
-        AT_reply_add_string(rcc_clock_name[idx]);
-        AT_reply_add_string((clock_status == 0) ? ":OFF:" : ":ON:");
-        AT_reply_add_integer((int32_t) clock_frequency, STRING_FORMAT_DECIMAL, 0);
-        AT_reply_add_string("Hz");
-        AT_reply_send();
+        AT_SLAVE_REPLY_ADD_STRING(rcc_clock_name[idx]);
+        AT_SLAVE_REPLY_ADD_STRING((clock_status == 0) ? ":OFF:" : ":ON:");
+        AT_SLAVE_REPLY_ADD_INTEGER((int32_t) clock_frequency, STRING_FORMAT_DECIMAL, 0);
+        AT_SLAVE_REPLY_ADD_STRING("Hz");
+        AT_SLAVE_REPLY_SEND();
     }
 errors:
     return status;
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_get_ep_id_callback(void) {
+static AT_SLAVE_status_t _CLI_get_ep_id_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     NVM_status_t nvm_status = NVM_SUCCESS;
     uint8_t sigfox_ep_id[SIGFOX_EP_ID_SIZE_BYTES];
     // Retrieve device ID in NVM.
     nvm_status = NVM_read(NVM_ADDRESS_SIGFOX_EP_ID, sigfox_ep_id, SIGFOX_EP_ID_SIZE_BYTES, NVM_DATA_TYPE_BYTE);
     _CLI_check_driver_status(nvm_status, NVM_SUCCESS, ERROR_BASE_NVM);
     // Print device ID.
-    AT_reply_add_byte_array(sigfox_ep_id, SIGFOX_EP_ID_SIZE_BYTES, 0);
-    AT_reply_send();
+    AT_SLAVE_REPLY_BYTE_ARRAY(sigfox_ep_id, SIGFOX_EP_ID_SIZE_BYTES, 0);
+    AT_SLAVE_REPLY_SEND();
 errors:
     return status;
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_set_ep_id_callback(void) {
+static AT_SLAVE_status_t _CLI_set_ep_id_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     PARSER_status_t parser_status = PARSER_SUCCESS;
     NVM_status_t nvm_status = NVM_SUCCESS;
     uint8_t sigfox_ep_id[SIGFOX_EP_ID_SIZE_BYTES];
     uint32_t unused = 0;
     // Read ID parameter.
     parser_status = PARSER_get_byte_array(cli_ctx.at_parser_ptr, STRING_CHAR_NULL, SIGFOX_EP_ID_SIZE_BYTES, 1, sigfox_ep_id, &unused);
-    PARSER_exit_error(AT_ERROR_BASE_PARSER);
+    PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     // Write device ID in NVM.
     nvm_status = NVM_write(NVM_ADDRESS_SIGFOX_EP_ID, sigfox_ep_id, SIGFOX_EP_ID_SIZE_BYTES, NVM_DATA_TYPE_BYTE);
     _CLI_check_driver_status(nvm_status, NVM_SUCCESS, ERROR_BASE_NVM);
@@ -314,32 +314,32 @@ errors:
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_get_ep_key_callback(void) {
+static AT_SLAVE_status_t _CLI_get_ep_key_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     NVM_status_t nvm_status = NVM_SUCCESS;
     uint8_t sigfox_ep_key[SIGFOX_EP_KEY_SIZE_BYTES];
     // Retrieve device key in NVM.
     nvm_status = NVM_read(NVM_ADDRESS_SIGFOX_EP_KEY, sigfox_ep_key, SIGFOX_EP_KEY_SIZE_BYTES, NVM_DATA_TYPE_BYTE);
     _CLI_check_driver_status(nvm_status, NVM_SUCCESS, ERROR_BASE_NVM);
     // Print device key.
-    AT_reply_add_byte_array(sigfox_ep_key, SIGFOX_EP_KEY_SIZE_BYTES, 0);
-    AT_reply_send();
+    AT_SLAVE_REPLY_BYTE_ARRAY(sigfox_ep_key, SIGFOX_EP_KEY_SIZE_BYTES, 0);
+    AT_SLAVE_REPLY_SEND();
 errors:
     return status;
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_set_ep_key_callback(void) {
+static AT_SLAVE_status_t _CLI_set_ep_key_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     PARSER_status_t parser_status = PARSER_SUCCESS;
     NVM_status_t nvm_status = NVM_SUCCESS;
     uint8_t sigfox_ep_key[SIGFOX_EP_KEY_SIZE_BYTES];
     uint32_t unused = 0;
     // Read key parameter.
     parser_status = PARSER_get_byte_array(cli_ctx.at_parser_ptr, STRING_CHAR_NULL, SIGFOX_EP_KEY_SIZE_BYTES, 1, sigfox_ep_key, &unused);
-    PARSER_exit_error(AT_ERROR_BASE_PARSER);
+    PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     // Write device key in NVM.
     nvm_status = NVM_write(NVM_ADDRESS_SIGFOX_EP_KEY, sigfox_ep_key, SIGFOX_EP_KEY_SIZE_BYTES, NVM_DATA_TYPE_BYTE);
     _CLI_check_driver_status(nvm_status, NVM_SUCCESS, ERROR_BASE_NVM);
@@ -348,9 +348,9 @@ errors:
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_adc_callback(void) {
+static AT_SLAVE_status_t _CLI_adc_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     ANALOG_status_t analog_status = ANALOG_SUCCESS;
     int32_t generic_s32 = 0;
     // Turn analog front-end on.
@@ -358,40 +358,40 @@ static AT_status_t _CLI_adc_callback(void) {
     // MCU voltage.
     analog_status = ANALOG_convert_channel(ANALOG_CHANNEL_MCU_VOLTAGE_MV, &generic_s32);
     _CLI_check_driver_status(analog_status, ANALOG_SUCCESS, ERROR_BASE_ANALOG);
-    AT_reply_add_string("mcu_voltage=");
-    AT_reply_add_integer(generic_s32, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string("mV");
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_STRING("mcu_voltage=");
+    AT_SLAVE_REPLY_ADD_INTEGER(generic_s32, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING("mV");
+    AT_SLAVE_REPLY_SEND();
     // MCU temperature.
     analog_status = ANALOG_convert_channel(ANALOG_CHANNEL_MCU_TEMPERATURE_DEGREES, &generic_s32);
     _CLI_check_driver_status(analog_status, ANALOG_SUCCESS, ERROR_BASE_ANALOG);
-    AT_reply_add_string("mcu_temperature=");
-    AT_reply_add_integer(generic_s32, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string("dC");
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_STRING("mcu_temperature=");
+    AT_SLAVE_REPLY_ADD_INTEGER(generic_s32, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING("dC");
+    AT_SLAVE_REPLY_SEND();
     // Source voltage.
-    AT_reply_add_string("source_voltage=");
+    AT_SLAVE_REPLY_ADD_STRING("source_voltage=");
     analog_status = ANALOG_convert_channel(ANALOG_CHANNEL_SOURCE_VOLTAGE_MV, &generic_s32);
     _CLI_check_driver_status(analog_status, ANALOG_SUCCESS, ERROR_BASE_ANALOG);
-    AT_reply_add_integer(generic_s32, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string("mV");
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_INTEGER(generic_s32, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING("mV");
+    AT_SLAVE_REPLY_SEND();
     // Supercap voltage.
-    AT_reply_add_string("storage_voltage=");
+    AT_SLAVE_REPLY_ADD_STRING("storage_voltage=");
     analog_status = ANALOG_convert_channel(ANALOG_CHANNEL_STORAGE_VOLTAGE_MV, &generic_s32);
     _CLI_check_driver_status(analog_status, ANALOG_SUCCESS, ERROR_BASE_ANALOG);
-    AT_reply_add_integer(generic_s32, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string("mV");
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_INTEGER(generic_s32, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING("mV");
+    AT_SLAVE_REPLY_SEND();
 errors:
     POWER_disable(POWER_REQUESTER_ID_CLI, POWER_DOMAIN_ANALOG);
     return status;
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_ths_callback(void) {
+static AT_SLAVE_status_t _CLI_ths_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     SHT3X_status_t sht3x_status = SHT3X_SUCCESS;
     int32_t temperature_tenth_degrees = 0;
     char_t temperature_str[CLI_TEMPERATURE_STRING_SIZE] = { STRING_CHAR_NULL };
@@ -404,24 +404,24 @@ static AT_status_t _CLI_ths_callback(void) {
     // Read and print data.
     // Temperature.
     STRING_integer_to_floating_decimal_string(temperature_tenth_degrees, 1, (CLI_TEMPERATURE_STRING_SIZE - 1), (char_t*) temperature_str);
-    AT_reply_add_string("T=");
-    AT_reply_add_string(temperature_str);
-    AT_reply_add_string("dC");
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_STRING("T=");
+    AT_SLAVE_REPLY_ADD_STRING(temperature_str);
+    AT_SLAVE_REPLY_ADD_STRING("dC");
+    AT_SLAVE_REPLY_SEND();
     // Humidity.
-    AT_reply_add_string("H=");
-    AT_reply_add_integer(humidity_percent, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string("%");
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_STRING("H=");
+    AT_SLAVE_REPLY_ADD_INTEGER(humidity_percent, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING("%");
+    AT_SLAVE_REPLY_SEND();
 errors:
     POWER_disable(POWER_REQUESTER_ID_CLI, POWER_DOMAIN_SENSORS);
     return status;
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_acc_callback(void) {
+static AT_SLAVE_status_t _CLI_acc_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     uint8_t chip_id = 0;
     // Turn digital sensors on.
     POWER_enable(POWER_REQUESTER_ID_CLI, POWER_DOMAIN_SENSORS, LPTIM_DELAY_MODE_SLEEP);
@@ -434,18 +434,18 @@ static AT_status_t _CLI_acc_callback(void) {
     _CLI_check_driver_status(mma865xfc_status, MMA865XFC_SUCCESS, ERROR_BASE_MMA8653FC);
 #endif
     // Print data.
-    AT_reply_add_string("Accelerometer chip ID=");
-    AT_reply_add_integer(chip_id, STRING_FORMAT_HEXADECIMAL, 1);
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_STRING("Accelerometer chip ID=");
+    AT_SLAVE_REPLY_ADD_INTEGER(chip_id, STRING_FORMAT_HEXADECIMAL, 1);
+    AT_SLAVE_REPLY_SEND();
 errors:
     POWER_disable(POWER_REQUESTER_ID_CLI, POWER_DOMAIN_SENSORS);
     return status;
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_gps_callback(void) {
+static AT_SLAVE_status_t _CLI_gps_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     PARSER_status_t parser_status = PARSER_SUCCESS;
     GPS_status_t gps_status = GPS_SUCCESS;
     GPS_position_t gps_position;
@@ -454,7 +454,7 @@ static AT_status_t _CLI_gps_callback(void) {
     uint32_t fix_duration_seconds = 0;
     // Read timeout parameter.
     parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_DECIMAL, STRING_CHAR_NULL, &timeout_seconds);
-    PARSER_exit_error(AT_ERROR_BASE_PARSER);
+    PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     // Turn GPS and analog front-end to monitor storage element voltage.
     POWER_enable(POWER_REQUESTER_ID_CLI, POWER_DOMAIN_ANALOG, LPTIM_DELAY_MODE_SLEEP);
     POWER_enable(POWER_REQUESTER_ID_CLI, POWER_DOMAIN_GPS, LPTIM_DELAY_MODE_SLEEP);
@@ -464,33 +464,33 @@ static AT_status_t _CLI_gps_callback(void) {
     // Check status.
     if (acquisition_status == GPS_ACQUISITION_SUCCESS) {
         // Latitude.
-        AT_reply_add_integer((gps_position.lat_degrees), STRING_FORMAT_DECIMAL, 0);
-        AT_reply_add_string("d");
-        AT_reply_add_integer((gps_position.lat_minutes), STRING_FORMAT_DECIMAL, 0);
-        AT_reply_add_string("'");
-        AT_reply_add_integer((gps_position.lat_seconds), STRING_FORMAT_DECIMAL, 0);
-        AT_reply_add_string("''");
-        AT_reply_add_string(((gps_position.lat_north_flag) == 0) ? "S" : "N");
+        AT_SLAVE_REPLY_ADD_INTEGER((gps_position.lat_degrees), STRING_FORMAT_DECIMAL, 0);
+        AT_SLAVE_REPLY_ADD_STRING("d");
+        AT_SLAVE_REPLY_ADD_INTEGER((gps_position.lat_minutes), STRING_FORMAT_DECIMAL, 0);
+        AT_SLAVE_REPLY_ADD_STRING("'");
+        AT_SLAVE_REPLY_ADD_INTEGER((gps_position.lat_seconds), STRING_FORMAT_DECIMAL, 0);
+        AT_SLAVE_REPLY_ADD_STRING("''");
+        AT_SLAVE_REPLY_ADD_STRING(((gps_position.lat_north_flag) == 0) ? "S" : "N");
         // Longitude.
-        AT_reply_add_string(":");
-        AT_reply_add_integer((gps_position.long_degrees), STRING_FORMAT_DECIMAL, 0);
-        AT_reply_add_string("d");
-        AT_reply_add_integer((gps_position.long_minutes), STRING_FORMAT_DECIMAL, 0);
-        AT_reply_add_string("'");
-        AT_reply_add_integer((gps_position.long_seconds), STRING_FORMAT_DECIMAL, 0);
-        AT_reply_add_string("''");
-        AT_reply_add_string(((gps_position.long_east_flag) == 0) ? "W" : "E");
+        AT_SLAVE_REPLY_ADD_STRING(":");
+        AT_SLAVE_REPLY_ADD_INTEGER((gps_position.long_degrees), STRING_FORMAT_DECIMAL, 0);
+        AT_SLAVE_REPLY_ADD_STRING("d");
+        AT_SLAVE_REPLY_ADD_INTEGER((gps_position.long_minutes), STRING_FORMAT_DECIMAL, 0);
+        AT_SLAVE_REPLY_ADD_STRING("'");
+        AT_SLAVE_REPLY_ADD_INTEGER((gps_position.long_seconds), STRING_FORMAT_DECIMAL, 0);
+        AT_SLAVE_REPLY_ADD_STRING("''");
+        AT_SLAVE_REPLY_ADD_STRING(((gps_position.long_east_flag) == 0) ? "W" : "E");
         // Altitude.
-        AT_reply_add_string(":");
-        AT_reply_add_integer((gps_position.altitude), STRING_FORMAT_DECIMAL, 0);
-        AT_reply_add_string("m:");
+        AT_SLAVE_REPLY_ADD_STRING(":");
+        AT_SLAVE_REPLY_ADD_INTEGER((gps_position.altitude), STRING_FORMAT_DECIMAL, 0);
+        AT_SLAVE_REPLY_ADD_STRING("m:");
     }
     else {
-        AT_reply_add_string("TIMEOUT:");
+        AT_SLAVE_REPLY_ADD_STRING("TIMEOUT:");
     }
-    AT_reply_add_integer((int32_t) fix_duration_seconds, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string("s");
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_INTEGER((int32_t) fix_duration_seconds, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING("s");
+    AT_SLAVE_REPLY_SEND();
 errors:
     POWER_disable(POWER_REQUESTER_ID_CLI, POWER_DOMAIN_GPS);
     POWER_disable(POWER_REQUESTER_ID_CLI, POWER_DOMAIN_ANALOG);
@@ -503,22 +503,22 @@ static void _CLI_print_dl_payload(sfx_u8* dl_payload, sfx_u8 dl_payload_size, sf
     // Local variables.
     uint8_t idx = 0;
     // Print DL payload.
-    AT_reply_add_string("+RX=");
+    AT_SLAVE_REPLY_ADD_STRING("+RX=");
     for (idx = 0; idx < dl_payload_size; idx++) {
-        AT_reply_add_integer(dl_payload[idx], STRING_FORMAT_HEXADECIMAL, 0);
+        AT_SLAVE_REPLY_ADD_INTEGER(dl_payload[idx], STRING_FORMAT_HEXADECIMAL, 0);
     }
-    AT_reply_add_string(":");
-    AT_reply_add_integer(rssi_dbm, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string("dBm");
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_STRING(":");
+    AT_SLAVE_REPLY_ADD_INTEGER(rssi_dbm, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING("dBm");
+    AT_SLAVE_REPLY_SEND();
 }
 #endif
 
 #ifdef SIGFOX_EP_BIDIRECTIONAL
 /*******************************************************************/
-static AT_status_t _CLI_read_print_dl_payload(void) {
+static AT_SLAVE_status_t _CLI_read_print_dl_payload(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     SIGFOX_EP_API_status_t sigfox_ep_api_status = SIGFOX_EP_API_SUCCESS;
     SIGFOX_EP_API_message_status_t message_status;
     sfx_u8 dl_payload[SIGFOX_DL_PAYLOAD_SIZE_BYTES];
@@ -527,8 +527,8 @@ static AT_status_t _CLI_read_print_dl_payload(void) {
     message_status = SIGFOX_EP_API_get_message_status();
     // Check downlink status.
     if (message_status.field.dl_frame == 0) {
-        AT_reply_add_string("+RX=timeout");
-        AT_reply_send();
+        AT_SLAVE_REPLY_ADD_STRING("+RX=timeout");
+        AT_SLAVE_REPLY_SEND();
     }
     else {
         // Read downlink payload.
@@ -544,9 +544,9 @@ errors:
 
 #ifdef SIGFOX_EP_CONTROL_KEEP_ALIVE_MESSAGE
 /*******************************************************************/
-static AT_status_t _CLI_so_callback(void) {
+static AT_SLAVE_status_t _CLI_so_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     SIGFOX_EP_API_status_t sigfox_ep_api_status = SIGFOX_EP_API_SUCCESS;
     SIGFOX_EP_API_config_t lib_config;
     SIGFOX_EP_API_control_message_t control_message;
@@ -574,9 +574,9 @@ end:
 #endif
 
 /*******************************************************************/
-static AT_status_t _CLI_sb_callback(void) {
+static AT_SLAVE_status_t _CLI_sb_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     PARSER_status_t parser_status = PARSER_SUCCESS;
     SIGFOX_EP_API_status_t sigfox_ep_api_status = SIGFOX_EP_API_SUCCESS;
     SIGFOX_EP_API_config_t lib_config;
@@ -595,7 +595,7 @@ static AT_status_t _CLI_sb_callback(void) {
     if (parser_status == PARSER_SUCCESS) {
         // Try parsing downlink request parameter.
         parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_BOOLEAN, STRING_CHAR_NULL, &bidir_flag);
-        PARSER_exit_error(AT_ERROR_BASE_PARSER);
+        PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
         // Update parameters.
         application_message.type = (SIGFOX_APPLICATION_MESSAGE_TYPE_BIT0 + ul_bit);
 #ifdef SIGFOX_EP_BIDIRECTIONAL
@@ -605,7 +605,7 @@ static AT_status_t _CLI_sb_callback(void) {
     else {
         // Try with 1 parameter.
         parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_BOOLEAN, STRING_CHAR_NULL, &ul_bit);
-        PARSER_exit_error(AT_ERROR_BASE_PARSER);
+        PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
         // Update parameters.
         application_message.type = (SIGFOX_APPLICATION_MESSAGE_TYPE_BIT0 + ul_bit);
 #ifdef SIGFOX_EP_BIDIRECTIONAL
@@ -622,7 +622,7 @@ static AT_status_t _CLI_sb_callback(void) {
     // Read and print DL payload if needed.
     if ((application_message.bidirectional_flag) == SIGFOX_TRUE) {
         status = _CLI_read_print_dl_payload();
-        if (status != AT_SUCCESS) goto errors;
+        if (status != AT_SLAVE_SUCCESS) goto errors;
     }
 #endif
     // Close library.
@@ -636,9 +636,9 @@ end:
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_sf_callback(void) {
+static AT_SLAVE_status_t _CLI_sf_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     PARSER_status_t parser_status = PARSER_SUCCESS;
     SIGFOX_EP_API_status_t sigfox_ep_api_status = SIGFOX_EP_API_SUCCESS;
     SIGFOX_EP_API_config_t lib_config;
@@ -662,7 +662,7 @@ static AT_status_t _CLI_sf_callback(void) {
     if (parser_status == PARSER_SUCCESS) {
         // Try parsing downlink request parameter.
         parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_BOOLEAN, STRING_CHAR_NULL, &bidir_flag);
-        PARSER_exit_error(AT_ERROR_BASE_PARSER);
+        PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
         // Update parameters.
         application_message.ul_payload = (sfx_u8*) data;
         application_message.ul_payload_size_bytes = extracted_size;
@@ -673,7 +673,7 @@ static AT_status_t _CLI_sf_callback(void) {
     else {
         // Try with 1 parameter.
         parser_status = PARSER_get_byte_array(cli_ctx.at_parser_ptr, STRING_CHAR_NULL, SIGFOX_UL_PAYLOAD_MAX_SIZE_BYTES, 0, data, &extracted_size);
-        PARSER_exit_error(AT_ERROR_BASE_PARSER);
+        PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
         // Update parameters.
         application_message.ul_payload = (sfx_u8*) data;
         application_message.ul_payload_size_bytes = extracted_size;
@@ -688,7 +688,7 @@ static AT_status_t _CLI_sf_callback(void) {
     // Read and print DL payload if needed.
     if ((application_message.bidirectional_flag) == SIGFOX_TRUE) {
         status = _CLI_read_print_dl_payload();
-        if (status != AT_SUCCESS) goto errors;
+        if (status != AT_SLAVE_SUCCESS) goto errors;
     }
 #endif
     // Close library.
@@ -702,9 +702,9 @@ end:
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_tm_callback(void) {
+static AT_SLAVE_status_t _CLI_tm_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     PARSER_status_t parser_status = PARSER_SUCCESS;
     SIGFOX_EP_ADDON_RFP_API_status_t sigfox_ep_addon_rfp_status = SIGFOX_EP_ADDON_RFP_API_SUCCESS;
     SIGFOX_EP_ADDON_RFP_API_config_t addon_config;
@@ -713,10 +713,10 @@ static AT_status_t _CLI_tm_callback(void) {
     int32_t test_mode_reference = 0;
     // Read bit rate.
     parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_DECIMAL, CLI_CHAR_SEPARATOR, &bit_rate_index);
-    PARSER_exit_error(AT_ERROR_BASE_PARSER);
+    PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     // Read test mode parameter.
     parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_DECIMAL, STRING_CHAR_NULL, &test_mode_reference);
-    PARSER_exit_error(AT_ERROR_BASE_PARSER);
+    PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     // Addon configuration.
     addon_config.rc = &SIGFOX_RC1;
     // Test mode parameters.
@@ -745,9 +745,9 @@ end:
 }
 
 /*******************************************************************/
-static AT_status_t _CLI_cw_callback(void) {
+static AT_SLAVE_status_t _CLI_cw_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     PARSER_status_t parser_status = PARSER_SUCCESS;
     RF_API_status_t rf_api_status = RF_API_SUCCESS;
     RF_API_radio_parameters_t radio_params;
@@ -763,7 +763,7 @@ static AT_status_t _CLI_cw_callback(void) {
 #endif
     // Read frequency parameter.
     parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_DECIMAL, CLI_CHAR_SEPARATOR, &frequency_hz);
-    PARSER_exit_error(AT_ERROR_BASE_PARSER);
+    PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     // Update radio configuration.
     radio_params.frequency_hz = (sfx_u32) frequency_hz;
     // First try with 3 parameters.
@@ -771,14 +771,14 @@ static AT_status_t _CLI_cw_callback(void) {
     if (parser_status == PARSER_SUCCESS) {
         // There is a third parameter, try to parse power.
         parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_DECIMAL, STRING_CHAR_NULL, &power_dbm);
-        PARSER_exit_error(AT_ERROR_BASE_PARSER);
+        PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
         // Update radio configuration.
         radio_params.tx_power_dbm_eirp = (sfx_s8) power_dbm;
     }
     else {
         // Power is not given, try to parse enable as last parameter.
         parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_BOOLEAN, STRING_CHAR_NULL, &enable);
-        PARSER_exit_error(AT_ERROR_BASE_PARSER);
+        PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
         // Update radio configuration.
 #ifdef SIGFOX_EP_TX_POWER_DBM_EIRP
         radio_params.tx_power_dbm_eirp = SIGFOX_EP_TX_POWER_DBM_EIRP;
@@ -812,9 +812,9 @@ end:
 
 #ifdef SIGFOX_EP_BIDIRECTIONAL
 /*******************************************************************/
-static AT_status_t _CLI_rssi_callback(void) {
+static AT_SLAVE_status_t _CLI_rssi_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     PARSER_status_t parser_status = PARSER_SUCCESS;
     RF_API_status_t rf_api_status = RF_API_SUCCESS;
     LPTIM_status_t lptim_status = LPTIM_SUCCESS;
@@ -831,10 +831,10 @@ static AT_status_t _CLI_rssi_callback(void) {
     uint32_t report_loop = 0;
     // Read frequency parameter.
     parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_DECIMAL, CLI_CHAR_SEPARATOR, &frequency_hz);
-    PARSER_exit_error(AT_ERROR_BASE_PARSER);
+    PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     // Read duration parameters.
     parser_status = PARSER_get_parameter(cli_ctx.at_parser_ptr, STRING_FORMAT_DECIMAL, STRING_CHAR_NULL, &duration_seconds);
-    PARSER_exit_error(AT_ERROR_BASE_PARSER);
+    PARSER_exit_error(AT_SLAVE_ERROR_BASE_PARSER);
     // Radio configuration.
     radio_params.rf_mode = RF_API_MODE_RX;
     radio_params.frequency_hz = (sfx_u32) frequency_hz;
@@ -874,9 +874,9 @@ static AT_status_t _CLI_rssi_callback(void) {
         _CLI_check_driver_status(s2lp_status, S2LP_SUCCESS, ERROR_BASE_S2LP);
 #endif
         // Print RSSI.
-        AT_reply_add_integer(rssi_dbm, STRING_FORMAT_DECIMAL, 0);
-        AT_reply_add_string("dBm");
-        AT_reply_send();
+        AT_SLAVE_REPLY_ADD_INTEGER(rssi_dbm, STRING_FORMAT_DECIMAL, 0);
+        AT_SLAVE_REPLY_ADD_STRING("dBm");
+        AT_SLAVE_REPLY_SEND();
         // Report delay.
         lptim_status = LPTIM_delay_milliseconds(CLI_RSSI_REPORT_PERIOD_MS, LPTIM_DELAY_MODE_ACTIVE);
         _CLI_check_driver_status(lptim_status, LPTIM_SUCCESS, ERROR_BASE_LPTIM);
@@ -900,9 +900,9 @@ end:
 
 #ifdef HW2_0
 /*******************************************************************/
-static AT_status_t _CLI_lr11xx_callback(void) {
+static AT_SLAVE_status_t _CLI_lr11xx_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     LR11XX_status_t lr11xx_status = LR11XX_SUCCESS;
     LR11XX_chip_t chip = LR11XX_CHIP_NONE;
     uint8_t hw_version = 0;
@@ -917,15 +917,15 @@ static AT_status_t _CLI_lr11xx_callback(void) {
     lr11xx_status = LR11XX_get_version(&chip, &hw_version, &fw_version_major, &fw_version_minor);
     _CLI_check_driver_status(lr11xx_status, LR11XX_SUCCESS, ERROR_BASE_LR1110);
     // Print version.
-    AT_reply_add_string("LR11XX:");
-    AT_reply_add_integer((int32_t) chip, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string(":0x");
-    AT_reply_add_integer((int32_t) hw_version, STRING_FORMAT_HEXADECIMAL, 0);
-    AT_reply_add_string(":v");
-    AT_reply_add_integer((int32_t) fw_version_major, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string(".");
-    AT_reply_add_integer((int32_t) fw_version_minor, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_STRING("LR11XX:");
+    AT_SLAVE_REPLY_ADD_INTEGER((int32_t) chip, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING(":0x");
+    AT_SLAVE_REPLY_ADD_INTEGER((int32_t) hw_version, STRING_FORMAT_HEXADECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING(":v");
+    AT_SLAVE_REPLY_ADD_INTEGER((int32_t) fw_version_major, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING(".");
+    AT_SLAVE_REPLY_ADD_INTEGER((int32_t) fw_version_minor, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_SEND();
 errors:
     // Turn radio off.
     POWER_disable(POWER_REQUESTER_ID_CLI, POWER_DOMAIN_RADIO);
@@ -936,9 +936,9 @@ errors:
 
 #ifdef HW2_0
 /*******************************************************************/
-static AT_status_t _CLI_wifi_callback(void) {
+static AT_SLAVE_status_t _CLI_wifi_callback(void) {
     // Local variables.
-    AT_status_t status = AT_SUCCESS;
+    AT_SLAVE_status_t status = AT_SLAVE_SUCCESS;
     WIFI_status_t wifi_status = WIFI_SUCCESS;
     WIFI_scan_results_t scan_results;
     WIFI_access_point_t access_point_list[CLI_WIFI_SCAN_ACCESS_POINT_LIST_SIZE];
@@ -956,49 +956,49 @@ static AT_status_t _CLI_wifi_callback(void) {
     wifi_status = WIFI_scan(&scan_results, CLI_WIFI_SCAN_TIMEOUT_SECONDS, &scan_duration_seconds, &scan_status);
     _CLI_check_driver_status(wifi_status, WIFI_SUCCESS, ERROR_BASE_WIFI);
     // Print results.
-    AT_reply_add_string("Scan status = ");
-    AT_reply_add_integer(scan_status, STRING_FORMAT_HEXADECIMAL, 1);
-    AT_reply_add_string(", duration = ");
-    AT_reply_add_integer(scan_duration_seconds, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string("s");
-    AT_reply_send();
-    AT_reply_add_string("Access points: ");
-    AT_reply_add_integer(scan_results.number_of_access_points_detected, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string(" detected, ");
-    AT_reply_add_integer(scan_results.number_of_access_points_written, STRING_FORMAT_DECIMAL, 0);
-    AT_reply_add_string(" written");
-    AT_reply_send();
+    AT_SLAVE_REPLY_ADD_STRING("Scan status = ");
+    AT_SLAVE_REPLY_ADD_INTEGER(scan_status, STRING_FORMAT_HEXADECIMAL, 1);
+    AT_SLAVE_REPLY_ADD_STRING(", duration = ");
+    AT_SLAVE_REPLY_ADD_INTEGER(scan_duration_seconds, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING("s");
+    AT_SLAVE_REPLY_SEND();
+    AT_SLAVE_REPLY_ADD_STRING("Access points: ");
+    AT_SLAVE_REPLY_ADD_INTEGER(scan_results.number_of_access_points_detected, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING(" detected, ");
+    AT_SLAVE_REPLY_ADD_INTEGER(scan_results.number_of_access_points_written, STRING_FORMAT_DECIMAL, 0);
+    AT_SLAVE_REPLY_ADD_STRING(" written");
+    AT_SLAVE_REPLY_SEND();
     for (access_point_idx = 0; access_point_idx < scan_results.number_of_access_points_written; access_point_idx++) {
         // MAC address.
         for (idx = 0; idx < LR11XX_WIFI_MAC_ADDRESS_SIZE_BYTES; idx++) {
-            AT_reply_add_integer(access_point_list[access_point_idx].mac_address[idx], STRING_FORMAT_HEXADECIMAL, 0);
+            AT_SLAVE_REPLY_ADD_INTEGER(access_point_list[access_point_idx].mac_address[idx], STRING_FORMAT_HEXADECIMAL, 0);
             if (idx < (LR11XX_WIFI_MAC_ADDRESS_SIZE_BYTES - 1)) {
-                AT_reply_add_string(":");
+                AT_SLAVE_REPLY_ADD_STRING(":");
             }
         }
         // RSSI.
-        AT_reply_add_string(" ");
-        AT_reply_add_integer((int32_t) (access_point_list[access_point_idx].rssi_dbm), STRING_FORMAT_DECIMAL, 0);
-        AT_reply_add_string("dBm ");
+        AT_SLAVE_REPLY_ADD_STRING(" ");
+        AT_SLAVE_REPLY_ADD_INTEGER((int32_t) (access_point_list[access_point_idx].rssi_dbm), STRING_FORMAT_DECIMAL, 0);
+        AT_SLAVE_REPLY_ADD_STRING("dBm ");
         // Signal type.
         switch (access_point_list[access_point_idx].wifi_type.signal_type) {
         case LR11XX_WIFI_SIGNAL_TYPE_B:
-            AT_reply_add_string("B ");
+            AT_SLAVE_REPLY_ADD_STRING("B ");
             break;
         case LR11XX_WIFI_SIGNAL_TYPE_G:
-            AT_reply_add_string("G ");
+            AT_SLAVE_REPLY_ADD_STRING("G ");
             break;
         case LR11XX_WIFI_SIGNAL_TYPE_N:
-            AT_reply_add_string("N ");
+            AT_SLAVE_REPLY_ADD_STRING("N ");
             break;
         default:
             break;
         }
         // Datarate ID.
-        AT_reply_add_string("(");
-        AT_reply_add_integer(access_point_list[access_point_idx].wifi_type.datarate_id, STRING_FORMAT_DECIMAL, 0);
-        AT_reply_add_string(")");
-        AT_reply_send();
+        AT_SLAVE_REPLY_ADD_STRING("(");
+        AT_SLAVE_REPLY_ADD_INTEGER(access_point_list[access_point_idx].wifi_type.datarate_id, STRING_FORMAT_DECIMAL, 0);
+        AT_SLAVE_REPLY_ADD_STRING(")");
+        AT_SLAVE_REPLY_SEND();
     }
 errors:
     // Turn radio off.
@@ -1014,21 +1014,33 @@ errors:
 CLI_status_t CLI_init(void) {
     // Local variables.
     CLI_status_t status = CLI_SUCCESS;
-    AT_status_t at_status = AT_SUCCESS;
-    AT_configuration_t at_config;
+    AT_SLAVE_status_t at_slave_status = AT_SLAVE_SUCCESS;
+    AT_SLAVE_configuration_t at_slave_config;
     uint8_t idx = 0;
     // Init context.
-    cli_ctx.at_process_flag = 0;
+    cli_ctx.at_slave_process_flag = 0;
     cli_ctx.at_parser_ptr = NULL;
+    // Configuration.
+    at_slave_config.terminal_instance = TERMINAL_INSTANCE_CLI;
+#ifndef EMBEDDED_UTILS_AT_SLAVE_BAUD_RATE
+    at_slave_config.terminal_baud_rate = 9600;
+#endif
+#ifdef AT_SLAVE_DYNAMIC_COMMAND_TRIGGER
+    at_slave_config.command_trigger_cr_enable = 1;
+    at_slave_config.command_trigger_lf_enable = 0;
+#endif
+#ifdef AT_SLAVE_DYNAMIC_REPLY_ENDING
+    at_slave_config.reply_ending_cr_enable = 1;
+    at_slave_config.reply_ending_lf_enable = 1;
+#endif
+    at_slave_config.process_callback = &_CLI_at_slave_process_callback;
     // Init AT driver.
-    at_config.terminal_instance = TERMINAL_INSTANCE_CLI;
-    at_config.process_callback = &_CLI_at_process_callback;
-    at_status = AT_init(&at_config, &(cli_ctx.at_parser_ptr));
-    AT_exit_error(CLI_ERROR_BASE_AT);
+    at_slave_status = AT_SLAVE_INIT(&at_slave_config, &(cli_ctx.at_parser_ptr));
+    AT_SLAVE_exit_error(CLI_ERROR_BASE_AT_SLAVE);
     // Register commands.
-    for (idx = 0; idx < (sizeof(CLI_COMMANDS_LIST) / sizeof(AT_command_t)); idx++) {
-        at_status = AT_register_command(&(CLI_COMMANDS_LIST[idx]));
-        AT_exit_error(CLI_ERROR_BASE_AT);
+    for (idx = 0; idx < (sizeof(CLI_COMMANDS_LIST) / sizeof(AT_SLAVE_command_t)); idx++) {
+        at_slave_status = AT_SLAVE_REGISTER_COMMAND(&(CLI_COMMANDS_LIST[idx]));
+        AT_SLAVE_exit_error(CLI_ERROR_BASE_AT_SLAVE);
     }
 errors:
     return status;
@@ -1038,16 +1050,16 @@ errors:
 CLI_status_t CLI_de_init(void) {
     // Local variables.
     CLI_status_t status = CLI_SUCCESS;
-    AT_status_t at_status = AT_SUCCESS;
+    AT_SLAVE_status_t at_slave_status = AT_SLAVE_SUCCESS;
     uint8_t idx = 0;
     // Unregister commands.
-    for (idx = 0; idx < (sizeof(CLI_COMMANDS_LIST) / sizeof(AT_command_t)); idx++) {
-        at_status = AT_unregister_command(&(CLI_COMMANDS_LIST[idx]));
-        AT_stack_error(ERROR_BASE_CLI + CLI_ERROR_BASE_AT);
+    for (idx = 0; idx < (sizeof(CLI_COMMANDS_LIST) / sizeof(AT_SLAVE_command_t)); idx++) {
+        at_slave_status = AT_SLAVE_UNREGISTER_COMMAND(&(CLI_COMMANDS_LIST[idx]));
+        AT_SLAVE_stack_error(ERROR_BASE_CLI + CLI_ERROR_BASE_AT_SLAVE);
     }
     // Release AT driver.
-    at_status = AT_de_init();
-    AT_stack_error(ERROR_BASE_CLI + CLI_ERROR_BASE_AT);
+    at_slave_status = AT_SLAVE_DE_INIT();
+    AT_SLAVE_stack_error(ERROR_BASE_CLI + CLI_ERROR_BASE_AT_SLAVE);
     return status;
 }
 
@@ -1055,14 +1067,14 @@ CLI_status_t CLI_de_init(void) {
 CLI_status_t CLI_process(void) {
     // Local variables.
     CLI_status_t status = CLI_SUCCESS;
-    AT_status_t at_status = AT_SUCCESS;
+    AT_SLAVE_status_t at_slave_status = AT_SLAVE_SUCCESS;
     // Check process flag.
-    if (cli_ctx.at_process_flag != 0) {
+    if (cli_ctx.at_slave_process_flag != 0) {
         // Clear flag.
-        cli_ctx.at_process_flag = 0;
+        cli_ctx.at_slave_process_flag = 0;
         // Process AT driver.
-        at_status = AT_process();
-        AT_exit_error(CLI_ERROR_BASE_AT);
+        at_slave_status = AT_SLAVE_PROCESS();
+        AT_SLAVE_exit_error(CLI_ERROR_BASE_AT_SLAVE);
     }
 errors:
     return status;

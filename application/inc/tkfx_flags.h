@@ -12,7 +12,7 @@
 
 /*** Board modes ***/
 
-//#define TKFX_MODE_CLI
+#define TKFX_MODE_CLI
 //#define TKFX_MODE_DEBUG
 
 /*** Board options ***/
