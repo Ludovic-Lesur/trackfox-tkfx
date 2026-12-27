@@ -8,7 +8,6 @@
 #ifndef __GPS_H__
 #define __GPS_H__
 
-#include "analog.h"
 #include "error.h"
 #include "lptim.h"
 #include "maths.h"
@@ -18,10 +17,11 @@
 
 /*** GPS macros ***/
 
+#if ((defined HW1_0) || (defined HW1_1))
+#define GPS_BOOT_TIME_MS    NEOM8X_BOOT_TIME_MS
+#endif
 #ifdef HW2_0
 #define GPS_BOOT_TIME_MS    MAXM10X_BOOT_TIME_MS
-#else
-#define GPS_BOOT_TIME_MS    NEOM8X_BOOT_TIME_MS
 #endif
 
 /*** GPS structures ***/
@@ -40,9 +40,8 @@ typedef enum {
     GPS_ERROR_BASE_MATH = (GPS_ERROR_BASE_LPTIM + LPTIM_ERROR_BASE_LAST),
     GPS_ERROR_BASE_NEOM8N = (GPS_ERROR_BASE_MATH + MATH_ERROR_BASE_LAST),
     GPS_ERROR_BASE_MAXM10X = (GPS_ERROR_BASE_NEOM8N + NEOM8X_ERROR_BASE_LAST),
-    GPS_ERROR_BASE_ANALOG = (GPS_ERROR_BASE_MAXM10X + MAXM10X_ERROR_BASE_LAST),
     // Last base value.
-    GPS_ERROR_BASE_LAST = (GPS_ERROR_BASE_ANALOG + ANALOG_ERROR_BASE_LAST),
+    GPS_ERROR_BASE_LAST = (GPS_ERROR_BASE_MAXM10X + MAXM10X_ERROR_BASE_LAST)
 } GPS_status_t;
 
 /*!******************************************************************
@@ -53,9 +52,10 @@ typedef enum {
     GPS_ACQUISITION_SUCCESS = 0,
     GPS_ACQUISITION_ERROR_TIMEOUT,
     GPS_ACQUISITION_ERROR_LOW_STORAGE_VOLTAGE,
+    GPS_ACQUISITION_ERROR_PROCESS_CALLBACK,
+    GPS_ACQUISITION_ERROR_DRIVER_LPTIM,
+    GPS_ACQUISITION_ERROR_DRIVER_MATH,
     GPS_ACQUISITION_ERROR_DRIVER_GPS_MODULE,
-    GPS_ACQUISITION_ERROR_DRIVER_GPS_CALLBACK,
-    GPS_ACQUISITION_ERROR_DRIVER_ANALOG,
     GPS_ACQUISITION_ERROR_LAST
 } GPS_acquisition_status_t;
 
@@ -63,10 +63,11 @@ typedef enum {
  * \typedef GPS_position_t
  * \brief GPS position structure.
  *******************************************************************/
+#if ((defined HW1_0) || (defined HW1_1))
+typedef NEOM8X_position_t GPS_position_t;
+#endif
 #ifdef HW2_0
 typedef MAXM10X_position_t GPS_position_t;
-#else
-typedef NEOM8X_position_t GPS_position_t;
 #endif
 
 /*** GPS functions ***/

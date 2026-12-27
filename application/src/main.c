@@ -1132,8 +1132,9 @@ int main(void) {
 #endif
         case TKFX_STATE_GEOLOC_GPS:
             IWDG_reload();
-            // Reset fix duration.
+            // Reset output data.
             generic_u32_1 = 0;
+            gps_acquisition_status = GPS_ACQUISITION_ERROR_LAST;
             // Check mode.
             if (tkfx_ctx.mode == TKFX_MODE_ACTIVE) {
                 // Turn backup on in moving condition.
