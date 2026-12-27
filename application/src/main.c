@@ -1034,10 +1034,11 @@ int main(void) {
 #endif
     // Main loop.
     while (1) {
+        // Reload watchdog.
+        IWDG_reload();
         // Perform state machine.
         switch (tkfx_ctx.state) {
         case TKFX_STATE_STARTUP:
-            IWDG_reload();
             // Fill reset reason and software version.
             sigfox_ep_ul_payload_startup.reset_reason = PWR_get_reset_flags();
             sigfox_ep_ul_payload_startup.major_version = GIT_MAJOR_VERSION;
@@ -1063,7 +1064,6 @@ int main(void) {
 #endif
             break;
         case TKFX_STATE_MONITORING:
-            IWDG_reload();
             // Measure related data.
             _TKFX_update_source_storage_voltages();
             _TKFX_update_temperature_humidity();
@@ -1099,7 +1099,6 @@ int main(void) {
             break;
 #ifdef SIGFOX_EP_BIDIRECTIONAL
         case TKFX_STATE_CONFIGURATION:
-            IWDG_reload();
             // Clear request and update last time.
             tkfx_ctx.flags.configuration_request = 0;
             tkfx_ctx.configuration_last_time_seconds = RTC_get_uptime_seconds();
@@ -1131,7 +1130,6 @@ int main(void) {
             break;
 #endif
         case TKFX_STATE_GEOLOC_GPS:
-            IWDG_reload();
             // Reset output data.
             generic_u32_1 = 0;
             gps_acquisition_status = GPS_ACQUISITION_ERROR_LAST;
@@ -1215,7 +1213,6 @@ int main(void) {
             break;
 #ifdef HW2_0
         case TKFX_STATE_GEOLOC_WIFI:
-            IWDG_reload();
             // Reset scan duration.
             generic_u32_1 = 0;
             // Check mode.
@@ -1306,7 +1303,6 @@ int main(void) {
             break;
 #endif
         case TKFX_STATE_ERROR_STACK:
-            IWDG_reload();
             // Check if blanking time elapsed.
             if (tkfx_ctx.flags.error_stack_enable != 0) {
                 // Import Sigfox library error stack.
@@ -1333,7 +1329,6 @@ int main(void) {
             tkfx_ctx.state = TKFX_STATE_TASK_CHECK;
             break;
         case TKFX_STATE_TASK_CHECK:
-            IWDG_reload();
             // Read uptime.
             generic_u32_1 = RTC_get_uptime_seconds();
             // Periodic monitoring.
@@ -1432,9 +1427,7 @@ int main(void) {
             }
 #endif
             // Enter stop mode.
-            IWDG_reload();
             PWR_enter_deepsleep_mode(PWR_DEEPSLEEP_MODE_STOP);
-            IWDG_reload();
             // Check wake-up reason.
             tkfx_ctx.state = TKFX_STATE_TASK_CHECK;
             break;
