@@ -21,7 +21,7 @@
 /*** GPS local macros ***/
 
 #define GPS_ACQUISITION_DELAY_MS                    100
-#define GPS_ACQUISITION_CALLBACK_TIMEOUT_SECONDS    10
+#define GPS_ACQUISITION_CALLBACK_TIMEOUT_MS         10000
 
 #if ((defined HW1_0) || (defined HW1_1))
 
@@ -158,7 +158,6 @@ static GPS_status_t _GPS_perform_acquisition(GPS_MODULE_data_t gps_data, uint8_t
     LPTIM_status_t lptim_status = LPTIM_SUCCESS;
     MATH_status_t math_status = MATH_SUCCESS;
     uint32_t uptime = RTC_get_uptime_seconds();
-    uint32_t start_time = uptime;
     int32_t acquisition_duration_ms = 0;
     int32_t acquisition_duration_round = 0;
     uint8_t callback_flag = 0;
@@ -176,7 +175,7 @@ static GPS_status_t _GPS_perform_acquisition(GPS_MODULE_data_t gps_data, uint8_t
     gps_module_status = GPS_MODULE_start_acquisition(&gps_acquisition);
     GPS_MODULE_exit_error();
     // Processing loop.
-    while (uptime < (start_time + timeout_seconds)) {
+    while (acquisition_duration_ms < ((int32_t) (timeout_seconds * 1000))) {
         // Ensure RTC is running.
         if (RTC_get_uptime_seconds() > uptime) {
             // Update time and reload watchdog.
@@ -207,7 +206,7 @@ static GPS_status_t _GPS_perform_acquisition(GPS_MODULE_data_t gps_data, uint8_t
             break;
         }
         // Exit if process callback has never been called.
-        if ((callback_flag == 0) && (uptime >= (start_time + GPS_ACQUISITION_CALLBACK_TIMEOUT_SECONDS))) {
+        if ((callback_flag == 0) && (acquisition_duration_ms >= GPS_ACQUISITION_CALLBACK_TIMEOUT_MS)) {
             // Update status.
             gps_ctx.acquisition_status = GPS_ACQUISITION_ERROR_PROCESS_CALLBACK;
             status = GPS_ERROR_PROCESS_CALLBACK;
